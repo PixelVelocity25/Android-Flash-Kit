@@ -74,9 +74,7 @@ int main() {
             } else {
                 dryRunMode = true;
             }
-            std::cout << "Dry-run mode: " << (dryRunMode ? "ON" : "OFF") << '\n';
             break;
         }
-        pauseScreen();
     }
 }

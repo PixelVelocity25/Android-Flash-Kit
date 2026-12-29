@@ -61,11 +61,15 @@ void downloadTools() {
     std::string script(install);
     // cmd.exe accepts a single line. Preserve PowerShell statement boundaries.
     for (char& ch : script) if (ch == '\n') ch = ' ';
-    if (std::system(script.c_str()) == 0) checkTools();
-    else std::cout << "Installation failed. Check the message above.\n";
+    if (std::system(script.c_str()) == 0) {
+        checkTools();
+        return;
+    }
+    std::cout << "Installation failed. Check the message above.\n";
 #else
     std::cout << "Install Android Platform-Tools on PATH for this OS.\n";
 #endif
+    pauseScreen();
 }
 
 void checkTools() {
@@ -73,12 +77,14 @@ void checkTools() {
         const bool found = toolOnPath(name);
         std::cout << name << (found ? " found.\n" : " not found. Add platform-tools to PATH.\n");
     }
+    pauseScreen();
 }
 
 void checkDevice() {
     // The two tools list devices in their respective modes.
     runCommand("adb devices");
     runCommand("fastboot devices");
+    pauseScreen();
 }
 
 void rebootMenu() {
@@ -92,7 +98,7 @@ void rebootMenu() {
     const char* commands[] = {"", "adb reboot", "adb reboot recovery",
                               "adb reboot bootloader", "fastboot reboot"};
     std::cout << "Ensure the intended device is in the matching mode.\n";
-    if (confirmAction()) runCommand(commands[choice]);
-    else std::cout << "Cancelled.\n";
+    if (!confirmAction()) return;
+    runCommand(commands[choice]);
+    pauseScreen();
 }
-

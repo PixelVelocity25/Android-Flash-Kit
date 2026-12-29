@@ -10,10 +10,12 @@ std::string askForFile(const std::string& extension) {
     if (!validLocalFilename(filename, extension)) {
         std::cout << "Use a simple filename ending in " << extension
                   << " (letters, digits, spaces, dots, underscores or hyphens).\n";
+        pauseScreen();
         return {};
     }
     if (!fileExists(filename)) {
         std::cout << "Cannot open the file in the current folder.\n";
+        pauseScreen();
         return {};
     }
     return filename;
@@ -32,11 +34,9 @@ std::string localArgument(const std::string& filename) {
 void executeConfirmed(const std::string& command) {
     // Show the exact command before asking for consent.
     std::cout << "About to run: " << command << '\n';
-    if (!confirmAction()) {
-        std::cout << "Cancelled.\n";
-        return;
-    }
+    if (!confirmAction()) return;
     runCommand(command);
+    pauseScreen();
 }
 }
 
