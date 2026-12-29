@@ -70,7 +70,7 @@ int runCommand(const std::string& command) {
 #endif
     const bool reboot = command.find("adb reboot") == 0;
     const bool sideload = command.find("adb sideload ") == 0;
-    if (reboot || sideload || command == "adb devices") {
+    if (reboot || command.find("adb shell ") == 0 || sideload || command == "adb devices") {
         const auto list = actual.substr(0, actual.find(' ')) + " devices";
 #ifdef _WIN32
         auto pipe = _popen(list.c_str(), "r");
