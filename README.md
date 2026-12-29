@@ -71,9 +71,16 @@ g++ -std=c++17 -Wall -Wextra -pedantic main.cpp utils.cpp device.cpp flasher.cpp
 .\Android-Flash-Kit.exe
 ```
 
+## Releases
+
+Push a version tag such as `v1.1` or `v1.2.0` to build the Windows x64
+executable with g++ and run a dry-run smoke test. GitHub Actions creates
+the corresponding release if needed and uploads the executable. Rerunning
+the workflow replaces the same asset on that release.
+
+[Browse all releases](https://github.com/PixelVelocity25/Android-Flash-Kit/releases)
+
 ## macOS and Linux
 
-The source includes platform-specific screen clearing, PATH detection and
-local filename handling. Build with a C++17 compiler using the same source
-files and omit the `.exe` suffix. Install Platform-Tools and ensure both
-commands are on PATH.
+Support for macOS and Linux is **in development**. Prebuilt releases currently
+target Windows x64.

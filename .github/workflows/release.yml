@@ -1,0 +1,53 @@
+name: Windows release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+      - '[0-9]*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build Windows x64 executable
+        shell: pwsh
+        run: |
+          if ($env:TAG -cnotmatch '^v?[0-9]+(\.[0-9]+)*([-+][A-Za-z0-9.+-]+)?$') {
+            throw 'Expected a version tag such as v1.1 or 1.2.0'
+          }
+          $asset = 'Android-Flash-Kit-' + ($env:TAG -creplace '^v', '') + '.exe'
+          "ASSET=$asset" >> $env:GITHUB_ENV
+          & 'C:\mingw64\bin\g++.exe' -std=c++17 -O2 -Wall -Wextra -pedantic -static main.cpp utils.cpp device.cpp flasher.cpp -o $asset
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash $asset -Algorithm SHA256
+
+      - name: Smoke test in dry-run mode
+        shell: pwsh
+        run: |
+          python -c "import os, subprocess; result = subprocess.run(['./' + os.environ['ASSET']], input=b'2\n\n0\n', capture_output=True, timeout=15, check=True); assert result.stdout.count(b'Command not executed') == 2"
+
+      - name: Publish executable to the tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release view "$env:TAG" --repo "$env:GITHUB_REPOSITORY"
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:TAG" "$env:ASSET" --clobber --repo "$env:GITHUB_REPOSITORY"
+          } else {
+            gh release create "$env:TAG" "$env:ASSET" --verify-tag --generate-notes --title "Android-Flash-Kit $env:TAG" --repo "$env:GITHUB_REPOSITORY"
+          }
+          exit $LASTEXITCODE
