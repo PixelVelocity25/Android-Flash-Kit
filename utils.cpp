@@ -9,6 +9,11 @@
 #include <fstream>
 #include <iostream>
 
+#ifdef _WIN32
+#include <conio.h>
+#include <io.h>
+#endif
+
 bool dryRunMode = true;
 
 std::string readLine(const std::string& prompt) {
@@ -22,6 +27,25 @@ std::string readLine(const std::string& prompt) {
 }
 
 int readMenuChoice(const std::string& prompt, int minimum, int maximum) {
+#ifdef _WIN32
+    // Read one console key without changing line input for files or confirmations.
+    if (_isatty(_fileno(stdin))) {
+        std::cout << prompt << std::flush;
+        for (;;) {
+            const int key = _getch();
+            if (key == 0 || key == 224) {
+                _getch(); // Consume the scan code of an extended key.
+                continue;
+            }
+            if (key == '\r' || key == '\n') continue;
+            if (key >= '0' + minimum && key <= '0' + maximum) {
+                std::cout << static_cast<char>(key) << '\n';
+                return key - '0';
+            }
+            std::cout << "\nPlease enter a listed number.\n" << prompt << std::flush;
+        }
+    }
+#endif
     for (;;) {
         const std::string input = readLine(prompt);
         if (input.size() == 1 && input[0] >= '0' && input[0] <= '9') {
@@ -52,7 +76,10 @@ bool validLocalFilename(const std::string& filename, const std::string& extensio
 }
 
 bool confirmAction() {
-    return readLine("Type YES to continue: ") == "YES";
+    std::string answer = readLine("Type YES to continue: ");
+    for (char& ch : answer)
+        ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+    return answer == "YES";
 }
 
 int runCommand(const std::string& command) {
