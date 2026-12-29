@@ -1,0 +1,24 @@
+# Downloaded Android SDK Platform-Tools
+/platform-tools/
+/platform-tools-*.zip
+
+# Local recovery images and sideload packages
+/*.img
+/*.zip
+
+# C++ build outputs and debug symbols
+*.exe
+*.dll
+*.obj
+*.o
+*.pdb
+*.ilk
+/build/
+/.zig-cache/
+/zig-out/
+
+# Local IDE and Windows files
+/.vs/
+*.user
+Thumbs.db
+Desktop.ini

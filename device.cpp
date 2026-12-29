@@ -26,7 +26,7 @@ bool toolOnPath(const std::string& name) {
     };
 #ifdef _WIN32
     // Windows command lookup also searches the current directory.
-    if (exists(".")) return true;
+    if (exists("platform-tools") || exists(".")) return true;
 #endif
     while (std::getline(entries, entry, separator)) {
         if (entry.size() >= 2 && entry.front() == '"' && entry.back() == '"')
@@ -35,6 +35,37 @@ bool toolOnPath(const std::string& name) {
     }
     return false;
 }
+}
+
+void downloadTools() {
+#ifdef _WIN32
+    std::cout << "Download Google's Windows Platform-Tools into .\\platform-tools?\n"
+                 "This installs PC tools even in dry-run mode. Existing folders are preserved.\n";
+    if (!confirmAction()) return;
+    // Stage on the same volume so an interrupted download never exposes partial tools.
+    const char* install = R"(powershell.exe -NoProfile -NonInteractive -Command "
+        $ErrorActionPreference='Stop';
+        if(Test-Path -LiteralPath './platform-tools'){throw 'platform-tools already exists. Move it before reinstalling.'};
+        $stage=New-Item -ItemType Directory -Path ([guid]::NewGuid().ToString());
+        try {
+            $zip=Join-Path $stage.FullName 'tools.zip';
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile $zip;
+            Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::ExtractToDirectory($zip,$stage.FullName);
+            $src=Join-Path $stage.FullName 'platform-tools';
+            foreach($file in 'adb.exe','fastboot.exe','AdbWinApi.dll','AdbWinUsbApi.dll'){
+                if(!(Test-Path -LiteralPath (Join-Path $src $file) -PathType Leaf)){throw 'Incomplete archive'}
+            }
+            [IO.Directory]::Move($src,(Join-Path (Get-Location).Path 'platform-tools'))
+        } finally {Remove-Item -LiteralPath $stage.FullName -Recurse -Force}
+    ")";
+    std::string script(install);
+    // cmd.exe accepts a single line. Preserve PowerShell statement boundaries.
+    for (char& ch : script) if (ch == '\n') ch = ' ';
+    if (std::system(script.c_str()) == 0) checkTools();
+    else std::cout << "Installation failed. Check the message above.\n";
+#else
+    std::cout << "Install Android Platform-Tools on PATH for this OS.\n";
+#endif
 }
 
 void checkTools() {
@@ -64,3 +95,4 @@ void rebootMenu() {
     if (confirmAction()) runCommand(commands[choice]);
     else std::cout << "Cancelled.\n";
 }
+

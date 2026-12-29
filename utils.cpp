@@ -1,5 +1,8 @@
 #include "utils.h"
 
+#include <filesystem>
+#include <sstream>
+#include <cstdio>
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -58,7 +61,67 @@ int runCommand(const std::string& command) {
         std::cout << "[Dry run] Command not executed.\n";
         return 0;
     }
-    const int result = std::system(command.c_str());
+    std::string actual = command;
+#ifdef _WIN32
+    const auto tool = command.substr(0, command.find(' '));
+    std::error_code error;
+    if (std::filesystem::is_regular_file("platform-tools/" + tool + ".exe", error))
+        actual = ".\\platform-tools\\" + tool + ".exe" + command.substr(tool.size());
+#endif
+    const bool reboot = command.find("adb reboot") == 0;
+    const bool sideload = command.find("adb sideload ") == 0;
+    if (reboot || sideload || command == "adb devices") {
+        const auto list = actual.substr(0, actual.find(' ')) + " devices";
+#ifdef _WIN32
+        auto pipe = _popen(list.c_str(), "r");
+#else
+        auto pipe = popen(list.c_str(), "r");
+#endif
+        if (!pipe) return 1;
+        char line[1024];
+        int count = 0;
+        std::string state;
+        while (std::fgets(line, sizeof line, pipe)) {
+            std::cout << line;
+            std::istringstream row(line);
+            std::string serial, status;
+            if (row >> serial >> status && serial != "*" &&
+                std::string(line).find("List of devices attached") != 0) {
+                ++count;
+                state = status;
+            }
+        }
+#ifdef _WIN32
+        const int status = _pclose(pipe);
+#else
+        const int status = pclose(pipe);
+#endif
+        if (status != 0) {
+            std::cout << "ADB device query failed. Check Platform-Tools (options 1 and 8).\n";
+            return 1;
+        }
+        if (count != 1) {
+            std::cout << (count ? "Connect only the intended device.\n" :
+                "No ADB device. Check USB cable, drivers and debugging or recovery mode.\n");
+            return 1;
+        }
+        if (state == "unauthorized") {
+            std::cout << "Unlock the phone and accept Allow USB debugging for this computer.\n"
+                         "If the prompt is missing, reconnect USB and toggle USB debugging. Retry option 2.\n";
+            return 1;
+        }
+        if (state == "offline") {
+            std::cout << "Device offline. Reconnect USB and retry option 2.\n";
+            return 1;
+        }
+        if (command == "adb devices") return 0;
+        if (sideload ? state != "sideload" : (state != "device" && state != "recovery")) {
+            std::cout << (sideload ? "Select Apply update from ADB in recovery first.\n" :
+                                     "Reboot requires normal ADB or recovery mode.\n");
+            return 1;
+        }
+    }
+    const int result = std::system(actual.c_str());
     if (result != 0) std::cout << "Command failed (system status " << result << ").\n";
     return result;
 }
